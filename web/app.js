@@ -331,7 +331,7 @@ let formColor = COLORS[0];
 function openSheet(el) { $("backdrop").hidden = false; el.hidden = false; }
 function closeSheets() {
   const hadDay = !$("daySheet").hidden;
-  $("backdrop").hidden = true; $("daySheet").hidden = true; $("settingsSheet").hidden = true; $("picker").hidden = true;
+  $("backdrop").hidden = true; $("daySheet").hidden = true; $("settingsSheet").hidden = true; $("picker").hidden = true; $("findSheet").hidden = true;
   if (hadDay) { selected = null; render(); }
 }
 function openDay(ds) {
@@ -344,6 +344,50 @@ function openDay(ds) {
   openSheet($("daySheet"));
   render();
 }
+/* ---------------- find ---------------- */
+/** The next day an event happens, from a given day on. One-time events in the past give their own date. */
+function nextOccurrence(ev, from) {
+  if (ev.date >= from || !ev.repeat || ev.repeat === "none") return ev.date;
+  const a = parseYmd(ev.date), f = parseYmd(from);
+  if (ev.repeat === "weekly") {
+    const days = Math.round((f - a) / 864e5);
+    return ymd(new Date(a.getFullYear(), a.getMonth(), a.getDate() + Math.ceil(days / 7) * 7));
+  }
+  // Monthly and yearly: skip months that don't have this day (the 31st, Feb 29), like the calendar does.
+  const step = ev.repeat === "monthly" ? 1 : 12;
+  const start = ev.repeat === "monthly" ? (f.getFullYear() - a.getFullYear()) * 12 + f.getMonth() - a.getMonth() : (f.getFullYear() - a.getFullYear()) * 12;
+  for (let n = start; n <= start + step * 12; n += step) {
+    const d = new Date(a.getFullYear(), a.getMonth() + n, a.getDate());
+    if (d.getDate() === a.getDate() && ymd(d) >= from) return ymd(d);
+  }
+  return ev.date;
+}
+const FIND_MAX = 50;
+function renderFind() {
+  const words = $("findInput").value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean), now = ymd(new Date());
+  if (!words.length) { $("findResults").innerHTML = ""; $("findStatus").textContent = allEvents().length ? "" : "No events yet. Tap a day to add one."; return; }
+  const hits = allEvents()
+    .filter((e) => { const text = `${e.title} ${e.notes || ""}`.toLocaleLowerCase(); return words.every((w) => text.includes(w)); })
+    .map((e) => ({ e, on: nextOccurrence(e, now) }))
+    // coming up first (soonest first), then past events (latest first)
+    .sort((x, y) => (x.on < now) - (y.on < now) || (x.on < now ? y.on.localeCompare(x.on) : x.on.localeCompare(y.on)) || x.e.title.localeCompare(y.e.title));
+  $("findStatus").textContent = !hits.length ? "Nothing found. Try a shorter word." : hits.length > FIND_MAX ? `Showing ${FIND_MAX} of ${hits.length}` : `${hits.length} found`;
+  $("findResults").innerHTML = hits.slice(0, FIND_MAX).map(({ e, on }) => `
+    <li><button type="button" data-on="${on}"><span class="c" style="background:${esc(e.color)}"></span>
+      <span><span class="t">${esc(e.title)}</span>
+      <span class="meta">${[parseYmd(on).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }), e.time ? fmtTime(e.time) : "", e.repeat && e.repeat !== "none" ? `repeats ${e.repeat}` : "", on < now ? "past" : ""].filter(Boolean).join(" · ")}</span></span></button></li>`).join("");
+}
+$("findBtn").onclick = () => { openSheet($("findSheet")); renderFind(); $("findInput").focus(); $("findInput").select(); };
+$("findClose").onclick = () => { closeSheets(); $("findBtn").focus(); };
+$("findInput").oninput = renderFind;
+$("findResults").onclick = (ev) => {
+  const b = ev.target.closest("[data-on]"); if (!b) return;
+  const d = parseYmd(b.dataset.on), dir = Math.sign(d.getFullYear() * 12 + d.getMonth() - view.y * 12 - view.m);
+  closeSheets();
+  if (dir) setView(d.getFullYear(), d.getMonth(), dir);
+  openDay(b.dataset.on);
+};
+
 function renderDayEvents() {
   const evs = eventsOn(selected);
   $("dayEvents").innerHTML = evs.map((e) => `

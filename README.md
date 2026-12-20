@@ -5,6 +5,7 @@ A personal illustrated calendar. Each month's illustration reveals itself, then 
 - **Web**: works in any browser. On Android, open the site in Chrome and tap **Install** (or ⋮ → Add to Home screen). It works offline.
 - **Android app + widget**: download `DoodleCalendar.apk` from the [Android app release](../../releases/tag/android-latest) and open it. Then long-press your home screen → Widgets → Doodle Calendar.
 - **Events & notes**: tap a day to add events (time, color, repeat weekly/monthly/yearly, notes). Each month also has a notes box.
+- **Find**: tap Find at the top to search event titles and notes. Tap a result to open its day. Repeating events show their next date.
 - **Backup**: events are stored on each device. Settings → Backup exports and imports them.
 - **Art**: Settings → Illustrations. Choose animated or still art, replace any month with your own (still or animated), and adjust how visible the art and the frosted date panel are.
 - **Jump to a date**: tap the year or the month name at the top.
